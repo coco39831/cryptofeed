@@ -8,3 +8,8 @@ uvloop: True
 
 # Ignore invalid symbols/instruments
 ignore_invalid_instruments: False
+
+# HTTP market-data DNS resolver: default, system, or async
+dns:
+    resolver: default
+    nameservers: []

@@ -9,7 +9,7 @@ import os
 import yaml
 
 
-_default_config = {'uvloop': True, 'log': {'filename': 'feedhandler.log', 'level': 'WARNING'}}
+_default_config = {'uvloop': True, 'dns': {'resolver': 'default', 'nameservers': []}, 'log': {'filename': 'feedhandler.log', 'level': 'WARNING'}}
 
 
 class AttrDict(dict):

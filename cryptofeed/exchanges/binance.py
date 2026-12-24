@@ -150,7 +150,7 @@ class BinanceBase(SnapshotSync, Feed):
             raise UnsupportedDataFeed(f'{self.id} no open interest endpoint to poll')
 
         addrs = [self.rest_endpoints[0].route('open_interest', sandbox=self.sandbox).format(pair) for pair in self.subscription['open_interest']]
-        return [(HTTPPoll(addrs, self.id, delay=60.0, sleep=self.open_interest_interval, proxy=self.http_proxy), self.subscribe, self.message_handler)]
+        return [(HTTPPoll(addrs, self.id, delay=60.0, sleep=self.open_interest_interval, proxy=self.http_proxy, dns=self.config.dns), self.subscribe, self.message_handler)]
 
     async def _open_interest(self, msg: dict, timestamp: float):
         """

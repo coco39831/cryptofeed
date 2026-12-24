@@ -129,7 +129,7 @@ class Feed(Exchange):
         self.cross_check = cross_check
         self._crossed_run = {}
         self.max_depth = max_depth
-        self.http_conn = HTTPAsyncConn(self.id, http_proxy)
+        self.http_conn = HTTPAsyncConn(self.id, http_proxy, dns=self.config.dns)
         self.http_proxy = http_proxy
         self.start_delay = delay_start
         self.candle_closed_only = candle_closed_only

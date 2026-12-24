@@ -18,6 +18,7 @@ from websockets.protocol import State
 import aiohttp
 from aiohttp.typedefs import StrOrURL
 
+from cryptofeed.config import Config
 from cryptofeed.exceptions import ConnectionClosed
 from cryptofeed.symbols import str_to_symbol
 
@@ -152,7 +153,7 @@ class HTTPAsyncConn(AsyncConnection):
     offline = False
     HTTP_TIMEOUT = aiohttp.ClientTimeout(total=60, sock_connect=10)
 
-    def __init__(self, conn_id: str, proxy: StrOrURL = None):
+    def __init__(self, conn_id: str, proxy: StrOrURL = None, *, dns=None):
         """
         conn_id: str
             id associated with the connection
@@ -161,6 +162,8 @@ class HTTPAsyncConn(AsyncConnection):
         """
         super().__init__(f'{conn_id}.http.{self.conn_count}')
         self.proxy = proxy
+        self.dns = dict(Config().dns if dns is None else dns)
+        self._resolver = None
 
     @property
     def is_open(self) -> bool:
@@ -176,8 +179,40 @@ class HTTPAsyncConn(AsyncConnection):
             LOG.warning('%s: HTTP session already created', self.id)
         else:
             LOG.debug('%s: create HTTP session', self.id)
-            self.conn = aiohttp.ClientSession(timeout=self.HTTP_TIMEOUT)
+            mode = self.dns.get('resolver', 'default')
+            nameservers = self.dns.get('nameservers', [])
+            if mode not in ('default', 'system', 'async'):
+                raise ValueError(f'Unknown DNS resolver: {mode!r}')
+            if not isinstance(nameservers, list) or any(not isinstance(x, str) or not x for x in nameservers):
+                raise ValueError('dns.nameservers must be a list of nonempty strings')
+            if nameservers and mode != 'async':
+                raise ValueError('dns.nameservers requires resolver: async')
+            if mode == 'default':
+                self.conn = aiohttp.ClientSession(timeout=self.HTTP_TIMEOUT)
+            else:
+                resolver = (aiohttp.ThreadedResolver() if mode == 'system' else
+                            aiohttp.AsyncResolver(**({'nameservers': nameservers} if nameservers else {})))
+                connector = None
+                try:
+                    connector = aiohttp.TCPConnector(resolver=resolver)
+                    self.conn = aiohttp.ClientSession(timeout=self.HTTP_TIMEOUT, connector=connector)
+                except BaseException:
+                    try:
+                        if connector is not None:
+                            await connector.close()
+                    finally:
+                        await resolver.close()
+                    raise
+                self._resolver = resolver
             self._reset_counters()
+
+    async def close(self):
+        try:
+            await super().close()
+        finally:
+            resolver, self._resolver = self._resolver, None
+            if resolver is not None:
+                await resolver.close()
 
     async def read(self, address: str, header=None, params=None, headers_out: dict = None) -> str:
         if not self.is_open:
@@ -215,7 +250,7 @@ class HTTPAsyncConn(AsyncConnection):
 
 
 class HTTPPoll(HTTPAsyncConn):
-    def __init__(self, address: Union[List, str], conn_id: str, delay: float = 60, sleep: float = 1, proxy: StrOrURL = None):
+    def __init__(self, address: Union[List, str], conn_id: str, delay: float = 60, sleep: float = 1, proxy: StrOrURL = None, *, dns=None):
         """
         address: str or list of str
             the URLs to poll
@@ -224,7 +259,7 @@ class HTTPPoll(HTTPAsyncConn):
         sleep: float, in seconds
             time between polling
         """
-        super().__init__(conn_id, proxy)
+        super().__init__(conn_id, proxy, dns=dns)
         if isinstance(address, str):
             address = [address]
         self.address = address

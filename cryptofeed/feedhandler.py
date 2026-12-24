@@ -67,7 +67,7 @@ class FeedHandler:
 
         self._check_config_keys()
 
-    _KNOWN_CONFIG_KEYS = frozenset(('log', 'uvloop', 'ignore_invalid_instruments', 'symbol_cache_ttl'))
+    _KNOWN_CONFIG_KEYS = frozenset(('log', 'uvloop', 'ignore_invalid_instruments', 'symbol_cache_ttl', 'dns'))
 
     def _check_config_keys(self):
         exchanges = {exchange.lower() for exchange in EXCHANGE_MAP}
